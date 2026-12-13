@@ -2,17 +2,17 @@
 
 Tested on a MacBook Air with Apple M4 and 32 GB of memory, December 13, 2026. This is a feasibility check. The user’s live silent speech has not been measured.
 
-## Version 0.4
+## Word scoring and learning
 
 A deliberately mismatched muted clip produced its own four-word prediction instead of the five-word prompt and scored zero. A separate controlled example with one substitution in five words scored 80%. Tests cover extra, omitted and repeated words, case and punctuation, per-round persistence and rollback. Tested training and reload on synthetic data in a temporary directory. No user-specific accuracy gains have been verified.
 
-## Version 0.3
+## Position calibration
 
 - Scripts/exposure-test.sh sent synthetic black and white videos and a stationary frame of the muted sample through the video pipeline in calibration mode. Black measured 0%, indicated low light and was rejected. White measured 100%, indicated glare and was rejected. The steady sample measured 34%, completed calibration, and retained zero crops in the timeline. Tests did not set a user baseline.
 - The synthetic tests also cover interrupting the check, moving during the check, applying a personalized light threshold and measuring darkness without a detected subject. The five original silent examples still decoded.
 - The short calibration is a positioning and motion adjustment. Its effect on live transcription accuracy has not been measured. The launch meter states use simulated diagnostics on real app views. The sample draft was generated with the GPU from the muted example.
 
-## Version 0.2
+## Long dictation and shortcuts
 
 - The UI only receives a scalar positioning summary, status and elapsed time. There is no preview conversion or live landmark drawing. The positioning meter estimates framing, orientation, exposure and relative scale. It does not measure recognition accuracy. Direction and lighting checks used synthetic readings. Real-world positioning has not been measured on the user.
 - An audio-free example padded with a still pause and repeated past two minutes stopped at 120.00 seconds. The GPU probe tracked 3,001 timestamps, returned 40 sections and kept at most 69 crops in its active buffer. The original short phrase sometimes acquired the extra word “And” in the repeated example. No accuracy claim follows from the duration check.

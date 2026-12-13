@@ -36,7 +36,7 @@ enum ModelStore {
         return hash.finalize().map { String(format:"%02x", $0) }.joined() == asset.digest
     }
 
-    static func prepare(at root: URL, download: Bool, status: @escaping (String) -> Void) async throws -> Bool {
+    static func prepare(at root: URL, download: Bool, status: @escaping @MainActor (String) -> Void) async throws -> Bool {
         let fm = FileManager.default
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForResource = 3600
@@ -47,13 +47,25 @@ enum ModelStore {
             if (try? valid(destination, item)) == true { continue }
             guard download else { return false }
             try fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-            status("Downloading file \(i+1) of 4 · \(max(1,item.size/1_000_000)) MB")
+            await status("Downloading file \(i+1) of 4 · \(max(1,item.size/1_000_000)) MB")
+            let progress = Task { @MainActor in
+                while !Task.isCancelled {
+                    try await Task.sleep(nanoseconds: 450_000_000)
+                    let tasks = await session.allTasks
+                    guard !Task.isCancelled, let current = tasks.first else { continue }
+                    let received = max(0, current.countOfBytesReceived)
+                    let pct = min(100, received * 100 / item.size)
+                    status("File \(i+1) of 4 · \(pct)% · \(received / 1_000_000) of \(item.size / 1_000_000) MB")
+                }
+            }
+            defer { progress.cancel() }
             let (tmp,response) = try await session.download(from: item.source)
+            progress.cancel()
             defer { try? fm.removeItem(at: tmp) }
             guard let http = response as? HTTPURLResponse, http.statusCode == 200, response.url?.scheme == "https" else {
                 throw ReadIssue("Model download failed. Check your connection and try again.")
             }
-            status("Verifying file \(i+1) of 4…")
+            await status("Verifying file \(i+1) of 4…")
             guard try valid(tmp,item) else { throw ReadIssue("File verification failed. Please retry.") }
             if fm.fileExists(atPath: destination.path) {
                 _ = try fm.replaceItemAt(destination, withItemAt: tmp)

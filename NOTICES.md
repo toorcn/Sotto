@@ -1,6 +1,6 @@
 # Sources and scope
 
-Sotto is a local, noncommercial research prototype. Keep the prepared app and sample clips private. The model and footage are separate from the source licenses.
+Sotto is a local, noncommercial research prototype. Keep the source-built app with embedded weights and sample clips private. The public disk image omits both. The model and footage are separate from the source licenses.
 
 - [SilentFlow](https://github.com/ahosseini06/silent-flow/tree/44b4f9fdfd7cb5939150a4db3bdcfd840e6f0c42), Ali Hosseini, MIT. See [the complete notice](ThirdParty/SilentFlow/LICENSE). Sotto uses its compact ESPnet tree, model wrapper, accelerated beam search, token vocabulary, adaptation helpers and text metrics. Its Swift face alignment and cropper are adapted to measure normalized mouth spread, detect multiple faces and fix the reference crop geometry.
 - [ESPnet](https://github.com/espnet/espnet) and [Auto-AVSR](https://github.com/mpc001/auto_avsr), Apache 2.0. Original source headers remain. See [Apache 2.0](ThirdParty/Auto-AVSR-LICENSE) and [Chaplin’s MIT notice](ThirdParty/Chaplin-LICENSE).

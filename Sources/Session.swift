@@ -134,7 +134,7 @@ final class Session: ObservableObject {
         Task { @MainActor in
             do {
                 let ready = try await ModelStore.prepare(at: ModelStore.directory, download: download) { status in
-                    DispatchQueue.main.async { self.setupStatus = status }
+                    self.setupStatus = status
                 }
                 setupStatus = ""
                 if ready { launchReader() } else { needsDownload = true }

@@ -2,28 +2,22 @@
 
 **Dictate silently on your Mac.** Mouth a sentence, pause when you need to, and review the draft before inserting it. Sotto reads visible movement with the built-in camera. It never requests the microphone or shows a camera preview.
 
-[Download v0.4.0](https://github.com/toorcn/Sotto/releases/tag/v0.4.0) · [Test results](VALIDATION.md) · [Credits and usage terms](NOTICES.md)
+[**Download Sotto for Mac (.dmg)**](https://github.com/toorcn/Sotto/releases/download/v0.1.0/Sotto-0.1.0-macOS-arm64.dmg) · [Release notes and checksum](https://github.com/toorcn/Sotto/releases/tag/v0.1.0) · [Test results](VALIDATION.md)
 
-Sotto is an experimental English reader for Apple Silicon Macs. Words can look alike. In one muted example it picked *want* where the speaker said *walk*. The correct phrase appeared in **Other readings**. Review important text before using it.
+Sotto 0.1 is an experimental English reader for **Apple Silicon Macs running macOS 15 or later**. Words can look alike. In one muted test clip the model picked *want* where the speaker said *walk*. The correct phrase appeared in **Other readings**. Review important text before using it.
 
-## Install on macOS
+## Install the Mac app
 
-Use an Apple Silicon Mac with macOS 15 or later, Apple's Command Line Tools, `uv` and FFmpeg. Allow several GB of free space and an internet connection for setup.
+1. Download **Sotto-0.1.0-macOS-arm64.dmg**. Open the disk image, drag **Sotto** to **Applications**, then eject the disk image.
+2. Open Sotto from Applications. This research build is ad hoc signed and **not notarized by Apple**. macOS may block first launch. Review [Apple’s guidance](https://support.apple.com/102445) before deciding whether to open it.
+3. Click **Download models**. The first launch needs an internet connection for about 1.2 GB of English model files from Hugging Face. Keep Sotto open. Each file is checked against a pinned SHA-256 hash. Retry reuses verified files.
+4. Allow camera access when you start dictating. The app runs offline after setup. No Terminal, Python installation, microphone or extra hardware is required.
 
-1. Download **Sotto-0.4.0-source.zip** from the release and unzip it in a writable folder.
-2. If needed, install the Command Line Tools with `xcode-select --install`. With Homebrew, install the remaining tools using `brew install uv ffmpeg`.
-3. In Terminal, change into the unzipped folder and run the following commands.
-
-```sh
-bash "Install Sotto.command"
-open Sotto.app
-```
-
-The release contains source and a build script. It downloads the model files and example clips separately, checks their SHA-256 hashes, removes audio from the playback copies and builds an ad hoc signed app locally. The finished app runs offline. Keep the bundled app and research material private. The pretrained weights are intended for **noncommercial research**. See [NOTICES.md](NOTICES.md).
+The disk image includes the app and its runtime. Research weights and sample footage are excluded. The pretrained models are intended for **noncommercial research**. See [usage terms and attribution](NOTICES.md). The verified models live in `~/Library/Application Support/Sotto/Models-v1`.
 
 ## Your first take
 
-Click **Start dictation** and allow camera access. When the meter turns green, silently mouth a short sentence. Click **Finish** to review it. A take can last two minutes, including pauses. You can try a muted example in Settings without enabling the camera.
+Click **Start dictation** and allow camera access. When the meter turns green, silently mouth a short sentence. Click **Finish** to review it. A take can last two minutes, including pauses. The source build also includes muted examples in Settings.
 
 In another app, place your cursor in a text field. Hold **Control + Option + Space** while mouthing your message and release to review. You can also tap once to start and again to finish. Press Return to use the displayed action or Esc to cancel. Direct insertion requires Accessibility permission and a supported field. Otherwise use **Copy** and paste the text yourself. Sotto never sends a message.
 
@@ -52,7 +46,9 @@ Each round starts from the last accepted model. The seven training phrases cycle
 - Accepted visual weights are personal data stored at `~/Library/Application Support/Sotto/visual.pt`. Scores, counts and positioning measurements are in local preferences. **Delete learning data** removes the learned model and scores. **Reset position** clears the separate positioning reference.
 - Drafts disappear on quit. Copy uses the macOS clipboard. Setup stores downloaded public test files in the project folder, separately from your own camera input.
 
-## Development
+## Build from source
+
+For development only, install Apple’s Command Line Tools, uv and FFmpeg. The source setup downloads verified models and five research examples, then builds a private app with those assets embedded. Do not distribute that bundle. To produce the public disk image, run `./Scripts/dmg.sh` from a clean Git checkout after setup. The script packages the runtime and tracked engine files without bundling the models or examples.
 
 ```sh
 git clone https://github.com/toorcn/Sotto.git

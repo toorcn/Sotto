@@ -1,10 +1,13 @@
-# Sotto 0.4.0
+# Sotto 0.1.0 for Mac
 
-First public research release for Apple Silicon Macs.
+[**Download the macOS disk image**](https://github.com/toorcn/Sotto/releases/download/v0.1.0/Sotto-0.1.0-macOS-arm64.dmg) · Apple Silicon · macOS 15 or later
 
-- Start dictation from one main control. Positioning cues appear while recording and the editor appears after recognition.
-- Calibrate with ten silently mouthed phrases. See a word-by-word comparison, retry a take and check whether the reader improved on three separate prompts.
-- Continue from the best saved personal reader across sessions. Review the latest comparison or delete learning data in Settings.
-- Dictate for up to two minutes, including pauses. Customize shortcuts, compare alternate readings and review before inserting or copying.
+Open the DMG and drag Sotto to Applications. Launch Sotto and choose **Download models** once (about 1.2 GB). No Terminal or separate Python installation is required. The ZIP and tar.gz files below are GitHub's automatic source archives.
 
-This is a source release. The installer fetches the research models and sample clips separately. No prebuilt application, weights, recordings or personal profiles are attached. Accuracy on naturally mouthed speech has not been established.
+This is an **ad hoc signed, unnotarized research build**. macOS may block the first launch. See [Apple's guidance](https://support.apple.com/102445). The English models are for noncommercial research and are downloaded separately from Hugging Face. Review [notices and attribution](https://github.com/toorcn/Sotto/blob/v0.1.0/NOTICES.md).
+
+- Dictate with your MacBook camera for up to two minutes at a time.
+- Hold Control + Option + Space or tap to start and stop. Review the draft before copying or inserting.
+- Calibrate with ten silently mouthed phrases. See word-by-word feedback and save a personal reader only when it improves on separate test phrases.
+
+This first public Mac build supersedes the earlier source-only preview. Recognition is experimental. Camera frames stay on your Mac.
