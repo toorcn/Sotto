@@ -15,7 +15,7 @@ struct Desktop: View {
                 Spacer()
                 if model.calibrating && !model.fitting && model.summary.isEmpty {
                     Button("Exit calibration") { model.cancelTuning() }.buttonStyle(.plain).foregroundStyle(Color.ash)
-                } else if resting {
+                } else if resting && model.loaded {
                     Label("On this Mac", systemImage: "lock.fill").font(.caption).foregroundStyle(Color.ash)
                     Button {
                         model.hasAccess = AXIsProcessTrusted()
@@ -33,7 +33,22 @@ struct Desktop: View {
                 }
             }.frame(height:36).padding(.bottom,14)
             VStack(spacing:14) {
-                if !model.fault.isEmpty {
+                if model.needsDownload {
+                    Text("Set up silent dictation").font(.title.bold())
+                    Text("Download the English reader from Hugging Face once. After setup, Sotto works offline.")
+                        .frame(width: 365).multilineTextAlignment(.center)
+                    if !model.setupError.isEmpty {
+                        Text(model.setupError).foregroundStyle(.orange).lineLimit(3).padding(.horizontal)
+                    }
+                    primary(model.setupError.isEmpty ? "Download models · 1.2 GB" : "Retry download") {
+                        model.boot(download:true)
+                    }
+                    Text("For noncommercial research only").foregroundStyle(Color.ash)
+                } else if !model.setupStatus.isEmpty {
+                    ProgressView().controlSize(.small)
+                    Text(model.setupStatus)
+                    Text("Keep Sotto open while setup finishes.").foregroundStyle(Color.ash)
+                } else if !model.fault.isEmpty {
                     Text("Reader unavailable").font(.title2.bold())
                     Text(model.fault).foregroundStyle(Color.ash)
                     primary("Try again") { model.boot() }
@@ -246,12 +261,14 @@ struct Preferences: View {
                     }
                 }.disabled(!model.loaded).padding(.top,9)
             }
+            if Location.bundledModels {
             Divider()
             Menu("Try a muted example") {
                 ForEach(Sample.allCases,id:\.self) { sample in
                     Button(sample.title) { close(); model.start(demo:true,sample:sample) }
                 }
             }.disabled(!model.loaded)
+            }
         }.padding(20).frame(width:348).fixedSize(horizontal:false,vertical:true)
         .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)) { _ in model.hasAccess = AXIsProcessTrusted() }
     }

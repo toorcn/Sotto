@@ -59,7 +59,7 @@ def main():
     logging.basicConfig(level=logging.ERROR)
     torch.set_num_threads(4)
     start = perf_counter()
-    engine = VSREngine(str(ROOT / "Models"))
+    engine = VSREngine(sys.argv[1] if len(sys.argv) == 2 else str(ROOT / "Models"))
     if engine.lm is None:
         raise RuntimeError("Missing language model")
     # Prime the graph before showing 'Ready'. No camera input is used here.

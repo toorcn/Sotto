@@ -122,7 +122,31 @@ final class Session: ObservableObject {
         return sight.hint.title
     }
 
-    func boot() {
+    @Published var needsDownload = false
+    @Published var setupStatus = ""
+    @Published var setupError = ""
+
+    func boot(download: Bool = false) {
+        guard !Location.bundledModels else { launchReader(); return }
+        needsDownload = false
+        setupError = ""
+        setupStatus = "Checking model files…"
+        Task { @MainActor in
+            do {
+                let ready = try await ModelStore.prepare(at: ModelStore.directory, download: download) { status in
+                    DispatchQueue.main.async { self.setupStatus = status }
+                }
+                setupStatus = ""
+                if ready { launchReader() } else { needsDownload = true }
+            } catch {
+                setupStatus = ""
+                setupError = error.localizedDescription
+                needsDownload = true
+            }
+        }
+    }
+
+    private func launchReader() {
         fault = ""
         device = ""
         reader.start { [weak self] result in

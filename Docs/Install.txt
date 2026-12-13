@@ -1,0 +1,12 @@
+Sotto for Apple Silicon · macOS 15 or later
+
+Drag Sotto into Applications, eject this disk and launch Sotto from Applications.
+This is an ad hoc signed, unnotarized research build. If macOS blocks it,
+see Apple's guidance at https://support.apple.com/102445 before deciding
+whether to open it. Never disable Gatekeeper.
+
+Click Download models for the one-time 1.2 GB download from Hugging Face.
+The models are for noncommercial research. After setup, recognition is offline.
+Allow camera access on your first take. No microphone is needed.
+
+Source, checksums and notices: https://github.com/toorcn/Sotto

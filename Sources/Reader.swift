@@ -32,6 +32,9 @@ enum Location {
         }
         return URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
     }
+    static var bundledModels: Bool {
+        FileManager.default.fileExists(atPath: root.appendingPathComponent("Models/vsr/model.pth").path)
+    }
     static var python: URL {
         let packed = root.appendingPathComponent("Python/bin/python3.14")
         if FileManager.default.isExecutableFile(atPath: packed.path) { return packed }
@@ -95,6 +98,9 @@ final class Reader {
         task.executableURL = Location.python
         task.currentDirectoryURL = root
         task.arguments = ["-I", "-B", root.appendingPathComponent("Engine/reader.py").path]
+        if !Location.bundledModels {
+            task.arguments?.append(ModelStore.directory.path)
+        }
         task.standardInput = pipeIn
         task.standardOutput = pipeOut
         task.standardError = FileHandle.standardError
