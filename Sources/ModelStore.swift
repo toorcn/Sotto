@@ -47,8 +47,10 @@ enum ModelStore {
             if (try? valid(destination, item)) == true { continue }
             guard download else { return false }
             try fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-            await status("Downloading file \(i+1) of 4 · \(max(1,item.size/1_000_000)) MB")
+            let size = item.size < 1_000_000 ? "configuration" : "\(item.size/1_000_000) MB"
+            await status("Downloading file \(i+1) of 4 · \(size)")
             let progress = Task { @MainActor in
+                guard item.size >= 1_000_000 else { return }
                 while !Task.isCancelled {
                     try await Task.sleep(nanoseconds: 450_000_000)
                     let tasks = await session.allTasks
