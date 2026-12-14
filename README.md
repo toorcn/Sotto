@@ -1,25 +1,44 @@
 # Sotto
 
-**Dictate silently on your Mac.** Mouth a sentence, pause when you need to, and review the draft before inserting it. Sotto reads visible movement with the built-in camera. It never requests the microphone or shows a camera preview.
+**Silent dictation for Mac.** Mouth a sentence and see it appear at your cursor. Sotto uses your built-in camera, keeps recognition local and never asks for a microphone.
 
-[**Download Sotto for Mac (.dmg)**](https://github.com/toorcn/Sotto/releases/download/v0.1.0/Sotto-0.1.0-macOS-arm64.dmg) · [Release notes and checksum](https://github.com/toorcn/Sotto/releases/tag/v0.1.0) · [Test results](VALIDATION.md)
+[![Download Sotto for Mac](Docs/get-mac.svg)](https://github.com/toorcn/Sotto/releases/latest/download/Sotto-Mac.dmg)
 
-Sotto 0.1 is an experimental English reader for **Apple Silicon Macs running macOS 15 or later**. Words can look alike. In one muted test clip the model picked *want* where the speaker said *walk*. The correct phrase appeared in **Other readings**. Review important text before using it.
+**Apple Silicon · macOS 15+** · [Release notes](https://github.com/toorcn/Sotto/releases/latest) · [Install with an agent](#install-with-an-agent) · [Test results](VALIDATION.md)
 
-## Install the Mac app
+1. Open [Sotto-Mac.dmg](https://github.com/toorcn/Sotto/releases/latest/download/Sotto-Mac.dmg), drag **Sotto** into **Applications** and eject the disk.
+2. Open Sotto and choose **Download models**. The app verifies the 1.2 GB download from Hugging Face and works offline afterward.
+3. Click **Start dictation** and allow camera access. No development tools needed.
 
-1. Download **Sotto-0.1.0-macOS-arm64.dmg**. Open the disk image, drag **Sotto** to **Applications**, then eject the disk image.
-2. Open Sotto from Applications. This research build is ad hoc signed and **not notarized by Apple**. macOS may block first launch. Review [Apple’s guidance](https://support.apple.com/102445) before deciding whether to open it.
-3. Click **Download models**. The first launch needs an internet connection for about 1.2 GB of English model files from Hugging Face. Keep Sotto open. Each file is checked against a pinned SHA-256 hash. Retry reuses verified files.
-4. Allow camera access when you start dictating. The app runs offline after setup. No Terminal, Python installation, microphone or extra hardware is required.
+This is an **ad hoc signed, unnotarized** research build. If macOS blocks it, see [Apple’s guidance](https://support.apple.com/102445) or build from source below. The English models are for [noncommercial research](NOTICES.md). The [v0.1.1 checksum](https://github.com/toorcn/Sotto/releases/download/v0.1.1/SHA256SUMS-v0.1.1.txt) applies only to that release.
 
-The disk image includes the app and its runtime. Research weights and sample footage are excluded. The pretrained models are intended for **noncommercial research**. See [usage terms and attribution](NOTICES.md). The verified models live in `~/Library/Application Support/Sotto/Models-v1`.
+## Install with an agent
+
+Prefer a local build? Copy this block into a coding agent running on your Mac. [Plain text version](Docs/install-agent.txt).
+
+```text
+Install Sotto v0.1.1 locally from https://github.com/toorcn/Sotto.
+Check for Apple Silicon, macOS 15+, and enough free disk space.
+Clone tag v0.1.1 into a new folder and inspect Install Sotto.command
+and Scripts/{setup,build,test}.sh before running anything.
+Check for Swift Command Line Tools, uv and FFmpeg. Ask before installing
+missing tools. This is a noncommercial research build with a 1.2 GB model
+download plus dependencies and test clips. Run bash "Install Sotto.command"
+then ./Scripts/test.sh and codesign --verify --deep --strict Sotto.app.
+If checks pass, copy the built app with ditto into ~/Applications.
+Do not overwrite an existing app or quit one with a draft. Keep Gatekeeper
+and quarantine intact. Stop on failed verification or a security warning.
+Launch the local build, confirm it opens, and tell me where it is.
+Leave camera and Accessibility permissions to me.
+```
 
 ## Your first take
 
 Click **Start dictation** and allow camera access. When the meter turns green, silently mouth a short sentence. Click **Finish** to review it. A take can last two minutes, including pauses. The source build also includes muted examples in Settings.
 
-In another app, place your cursor in a text field. Hold **Control + Option + Space** while mouthing your message and release to review. You can also tap once to start and again to finish. Press Return to use the displayed action or Esc to cancel. Direct insertion requires Accessibility permission and a supported field. Otherwise use **Copy** and paste the text yourself. Sotto never sends a message.
+In a chat, click the input field first. Hold **Control + Option + Space** while mouthing your message, then release. You can also tap to start and tap again to finish. Enable Accessibility under **Settings → Text insertion** for automatic insertion. Sotto tries the selected text field first and can temporarily use the clipboard for Paste. If it cannot confirm insertion, check the field before copying to avoid duplicates. It never submits your message.
+
+Prefer to review first? Turn off **Insert automatically**. Recognition is experimental and similar words can look alike. Check important text before sending.
 
 ## Teach Sotto how you form words
 

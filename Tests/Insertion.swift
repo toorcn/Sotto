@@ -4,7 +4,7 @@ import AppKit
 @main
 final class FieldTest {
     static func main() throws {
-        if CommandLine.arguments.count == 1 {
+        if !CommandLine.arguments.contains("--own-field") {
             guard AXIsProcessTrusted() else {
                 print("No Accessibility permission. Did not request it. Copy fallback only.")
                 return
@@ -30,18 +30,27 @@ final class FieldTest {
                 }
                 guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
                       let dest = Destination.current(), dest.pid == pid, dest.canInsert else { continue }
-                guard dest.insert("Private app check") else { print("Insertion failed"); exit(2) }
-                guard !dest.insert("Stale selection") else { print("Stale target accepted"); exit(3) }
+                var outcome: Bool?
+                let perform = CommandLine.arguments.contains("--paste") ? dest.paste : dest.insert
+                perform("Private app check") { outcome = $0 }
+                RunLoop.current.run(until: Date().addingTimeInterval(0.58))
+                guard outcome == true else { print("Insertion failed"); exit(2) }
+                dest.insert("Stale selection") { if $0 { exit(3) } }
                 process.waitUntilExit()
                 guard process.terminationStatus == 0 else { exit(4) }
                 print("Verified insertion in isolated field and stale selection refusal.")
                 return
             }
-            print("No supported test target found")
-            return
+            print("No supported test target found"); exit(6)
         }
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
+        let menu = NSMenu()
+        menu.addItem(withTitle:"Test",action:nil,keyEquivalent:"").submenu = NSMenu(title:"Test")
+        let edit = NSMenu(title:"Edit")
+        edit.addItem(withTitle:"Paste",action:#selector(NSText.paste(_:)),keyEquivalent:"v")
+        menu.addItem(withTitle:"Edit",action:nil,keyEquivalent:"").submenu = edit
+        app.mainMenu = menu
         let window = NSWindow(contentRect:NSRect(x:0,y:0,width:375,height:92),
                               styleMask:[.titled],backing:.buffered,defer:false)
         window.title = "Sotto · temporary insertion check"
@@ -55,7 +64,7 @@ final class FieldTest {
         Timer.scheduledTimer(withTimeInterval:0.15,repeats:true) { timer in
             guard !text.string.isEmpty else { return }
             timer.invalidate()
-            DispatchQueue.main.asyncAfter(deadline:.now()+0.3) { exit(text.string == "Private app check" ? 0 : 1) }
+            DispatchQueue.main.asyncAfter(deadline:.now()+1.0) { exit(text.string == "Private app check" ? 0 : 1) }
         }
         DispatchQueue.main.asyncAfter(deadline:.now()+7) { exit(5) }
         DispatchQueue.main.asyncAfter(deadline:.now()+0.35) {

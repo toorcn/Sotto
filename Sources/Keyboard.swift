@@ -56,7 +56,8 @@ struct Destination {
     let pid: pid_t
     let name: String
     let field: AXUIElement?
-    let selection: CFTypeRef?
+    let context: [String:CFTypeRef]
+    let title: String?
 
     static func attribute(_ element: AXUIElement, _ attr: String) -> CFTypeRef? {
         var value: CFTypeRef?
@@ -78,30 +79,111 @@ struct Destination {
     static func current() -> Destination? {
         guard let app = NSWorkspace.shared.frontmostApplication,
               app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return nil }
-        let field = focused(pid: app.processIdentifier)
-        return Destination(pid: app.processIdentifier, name: app.localizedName ?? "Previous app",
-                           field: field, selection: field.flatMap { attribute($0, kAXSelectedTextRangeAttribute) })
-    }
-
-    var canInsert: Bool {
-        guard let field, AXIsProcessTrusted() else { return false }
-        if (Self.attribute(field, kAXSubroleAttribute) as? String) == "AXSecureTextField" { return false }
-        var writable: DarwinBoolean = false
-        return AXUIElementIsAttributeSettable(field, kAXSelectedTextAttribute as CFString, &writable) == .success
-            && writable.boolValue
-    }
-
-    // No Return, keyboard simulation, app activation or clipboard replacement.
-    // Refuse to write if focus moved while the result was being prepared.
-    func insert(_ text: String) -> Bool {
-        guard !text.isEmpty, canInsert, let field,
-              NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
-              let now = Self.focused(pid: pid), CFEqual(now, field) else { return false }
-        if let selection {
-            guard let location = Self.attribute(now, kAXSelectedTextRangeAttribute),
-                  CFEqual(location, selection) else { return false }
+        let field = focused(pid: app.processIdentifier).flatMap { editable($0) ? $0 : nil }
+        var fields: [String:CFTypeRef] = [:]
+        if let field {
+            for key in [kAXWindowAttribute,kAXSelectedTextRangeAttribute,kAXNumberOfCharactersAttribute,
+                        kAXIdentifierAttribute,kAXDescriptionAttribute,kAXPlaceholderValueAttribute] {
+                fields[key] = attribute(field,key)
+            }
         }
-        return AXUIElementSetAttributeValue(now, kAXSelectedTextAttribute as CFString, text as CFString) == .success
+        let title = field.flatMap(window).flatMap { attribute($0,kAXTitleAttribute) as? String }
+        return Destination(pid:app.processIdentifier,name:app.localizedName ?? "Previous app",
+                           field:field,context:fields,title:title)
+    }
+
+    private static func editable(_ element: AXUIElement) -> Bool {
+        let role = attribute(element, kAXRoleAttribute) as? String ?? ""
+        let subrole = attribute(element, kAXSubroleAttribute) as? String ?? ""
+        guard subrole != "AXSecureTextField",
+              (attribute(element, "AXProtectedContent") as? Bool) != true,
+              (attribute(element, kAXEnabledAttribute) as? Bool) != false else { return false }
+        return ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"].contains(role)
+            || (attribute(element, "AXEditable") as? Bool) == true
+    }
+
+    var canInsert: Bool { field != nil && AXIsProcessTrusted() }
+
+    private func unchanged() -> AXUIElement? {
+        guard let field, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+              let now = Self.focused(pid:pid), CFEqual(field,now), Self.editable(now) else { return nil }
+        for (name, value) in context {
+            guard let current = Self.attribute(now,name), CFEqual(current,value) else { return nil }
+        }
+        if let title {
+            guard let window = Self.window(now), Self.attribute(window,kAXTitleAttribute) as? String == title else { return nil }
+        }
+        return now
+    }
+
+    static func window(_ element: AXUIElement) -> AXUIElement? {
+        guard let value = attribute(element, kAXWindowAttribute),
+              CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+        return (value as! AXUIElement)
+    }
+
+    // Never send Return. Prefer atomic insertion at the original accessibility element.
+    func insert(_ text: String, completion: @escaping (Bool) -> Void) {
+        guard !text.isEmpty, let now = unchanged() else { completion(false); return }
+        var writable: DarwinBoolean = false
+        if AXUIElementIsAttributeSettable(now, kAXSelectedTextAttribute as CFString, &writable) == .success,
+           writable.boolValue,
+           AXUIElementSetAttributeValue(now,kAXSelectedTextAttribute as CFString,text as CFString) == .success {
+            completion(true)
+            return
+        }
+        paste(text, completion: completion)
+    }
+
+    func paste(_ text: String, completion: @escaping (Bool) -> Void) {
+        guard !text.isEmpty, unchanged() != nil,
+              let down = CGEvent(keyboardEventSource:nil,virtualKey:CGKeyCode(kVK_ANSI_V),keyDown:true),
+              let up = CGEvent(keyboardEventSource:nil,virtualKey:CGKeyCode(kVK_ANSI_V),keyDown:false)
+        else { completion(false); return }
+        let board = NSPasteboard.general
+        let prior = board.changeCount
+        var saved: [NSPasteboardItem] = []
+        var bytes = 0
+        for item in board.pasteboardItems ?? [] {
+            let clone = NSPasteboardItem()
+            for type in item.types {
+                guard let data = item.data(forType:type) else { completion(false); return }
+                bytes += data.count
+                guard bytes <= 32*1024*1024, clone.setData(data,forType:type) else { completion(false); return }
+            }
+            saved.append(clone)
+        }
+        guard unchanged() != nil, board.changeCount == prior else { completion(false); return }
+        let draft = NSPasteboardItem()
+        draft.setString(text, forType:.string)
+        draft.setData(Data(),forType:.init("org.nspasteboard.TransientType"))
+        board.clearContents()
+        guard board.writeObjects([draft]) else {
+            if !saved.isEmpty { board.writeObjects(saved) }
+            completion(false); return
+        }
+        let ownChange = board.changeCount
+        func restore() {
+            guard board.changeCount == ownChange else { return }
+            board.clearContents()
+            if !saved.isEmpty { board.writeObjects(saved) }
+        }
+        guard unchanged() != nil, board.changeCount == ownChange else {
+            restore(); completion(false); return
+        }
+        down.flags = .maskCommand
+        up.flags = .maskCommand
+        down.postToPid(pid)
+        up.postToPid(pid)
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.45) {
+            restore()
+            guard let field, let now = Self.focused(pid:pid), CFEqual(now,field) else { completion(false); return }
+            let changed = [kAXSelectedTextRangeAttribute,kAXNumberOfCharactersAttribute].contains { key in
+                guard let old = context[key], let current = Self.attribute(now,key) else { return false }
+                return !CFEqual(old,current)
+            }
+            completion(changed)
+        }
     }
 
     static func requestAccess() {

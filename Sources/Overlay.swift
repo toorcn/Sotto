@@ -40,7 +40,9 @@ struct Overlay: View {
                     .onAppear { DispatchQueue.main.asyncAfter(deadline:.now()+0.15) { editing = true } }
                 if !model.notice.isEmpty { Text(model.notice).font(.caption).foregroundStyle(Color.ash) }
                 HStack(spacing: 9) {
-                    ReadingsMenu(model: model)
+                    if !model.hasAccess {
+                        Button("Allow paste…") { Destination.requestAccess() }.buttonStyle(.link)
+                    } else { ReadingsMenu(model: model) }
                     Spacer()
                     if model.target?.canInsert == true {
                         Button("Copy") { model.copy() }.buttonStyle(CapsuleButton(dense: true))

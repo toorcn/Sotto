@@ -1,0 +1,13 @@
+Install Sotto v0.1.1 locally from https://github.com/toorcn/Sotto.
+Check for Apple Silicon, macOS 15+, and enough free disk space.
+Clone tag v0.1.1 into a new folder and inspect Install Sotto.command
+and Scripts/{setup,build,test}.sh before running anything.
+Check for Swift Command Line Tools, uv and FFmpeg. Ask before installing
+missing tools. This is a noncommercial research build with a 1.2 GB model
+download plus dependencies and test clips. Run bash "Install Sotto.command"
+then ./Scripts/test.sh and codesign --verify --deep --strict Sotto.app.
+If checks pass, copy the built app with ditto into ~/Applications.
+Do not overwrite an existing app or quit one with a draft. Keep Gatekeeper
+and quarantine intact. Stop on failed verification or a security warning.
+Launch the local build, confirm it opens, and tell me where it is.
+Leave camera and Accessibility permissions to me.

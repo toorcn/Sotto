@@ -238,7 +238,7 @@ struct Preferences: View {
                     if !model.hasAccess {
                         Button("Allow insertion…") { Destination.requestAccess() }
                     }
-                    Text("Supported fields need Accessibility access. Copy works without it.").foregroundStyle(Color.ash)
+                    Text("Shortcut dictation inserts at the cursor. Some apps use a temporary clipboard paste. Messages are never sent.").foregroundStyle(Color.ash)
                 }.padding(.top,9)
             }
             Divider()

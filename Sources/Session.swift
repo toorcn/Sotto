@@ -87,7 +87,7 @@ final class Session: ObservableObject {
         score = nil
         start()
     }
-    @Published var autoInsert = UserDefaults.standard.bool(forKey: "immediate") {
+    @Published var autoInsert = UserDefaults.standard.object(forKey: "immediate") as? Bool ?? true {
         didSet { UserDefaults.standard.set(autoInsert, forKey: "immediate") }
     }
 
@@ -375,9 +375,26 @@ final class Session: ObservableObject {
         phase = .review
         if missed { notice = "Check the draft for gaps in tracking or poor light." }
         guard useHUD, let target else { return }
-        if autoInsert && !missed && target.selection != nil && target.insert(text) { dismiss(); return }
-        if !target.canInsert && !missed { notice = "Copy, then paste with ⌘V in \(target.name)." }
+        hasAccess = AXIsProcessTrusted()
+        if autoInsert && !missed && target.canInsert {
+            deliver(text, to:target)
+            return
+        }
+        if !hasAccess { notice = "Allow Accessibility for automatic paste, then try the shortcut again." }
+        else if !target.canInsert && !missed { notice = "Click the message field before starting dictation." }
         toggleHUD?(true, true)
+    }
+
+    private func deliver(_ payload: String, to target: Destination) {
+        let id = takeID
+        phase = .processing
+        target.insert(payload) { [weak self] success in
+            guard let self, self.takeID == id else { return }
+            if success { self.dismiss(); return }
+            self.phase = .review
+            self.notice = "Couldn’t confirm insertion. Check the chat before copying."
+            self.toggleHUD?(true, true)
+        }
     }
 
     private func fail(_ message: String) {
@@ -467,11 +484,7 @@ final class Session: ObservableObject {
         toggleHUD?(false, false)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.10) { [weak self] in
             guard let self, self.takeID == id, self.phase == .review, self.target?.pid == target.pid else { return }
-            if target.insert(payload) { self.dismiss() }
-            else {
-                self.notice = "Focus changed or insertion is blocked. Use Copy."
-                self.toggleHUD?(true, true)
-            }
+            self.deliver(payload, to:target)
         }
     }
 
