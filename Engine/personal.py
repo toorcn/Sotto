@@ -12,16 +12,19 @@ from textutil import edits, normalize
 from vsr_engine import DecodeConfig
 
 
-def read_examples(stream, count):
-    if count != 10:
-        raise ValueError("Need ten phrases")
+def read_examples(stream, count, *, corrections=False):
+    if count != (6 if corrections else 10):
+        raise ValueError("Unexpected training batch size")
     clips = []
     for _ in range(count):
         n, length = struct.unpack(">II", stream.read(8))
         if not (12 <= n <= 175 and 1 <= length <= 180):
             raise ValueError("Invalid training example")
         label = stream.read(length).decode("utf-8")
-        frames = np.frombuffer(stream.read(n * 96 * 96), dtype=np.uint8).reshape(n, 96, 96)
+        raw = stream.read(n * 96 * 96)
+        if len(raw) != n * 96 * 96:
+            raise EOFError("Incomplete training sequence")
+        frames = np.frombuffer(raw, dtype=np.uint8).reshape(n, 96, 96)
         clips.append((frames, " ".join(normalize(label))))
     return clips
 
@@ -56,19 +59,33 @@ class Personal:
         load_adapted_state(self.engine, self.original)
         self.active = False
 
+    def learn_edits(self, clips):
+        """Use only independently captured corrections. Reserve two for evaluation."""
+        if len(clips) != 6 or len({label for _, label in clips}) != 6:
+            raise ValueError("Expected six distinct phrases")
+        for frames, label in clips:
+            if not 2 <= len(label.split()) <= 28 or not (12 <= len(frames) <= 175):
+                raise ValueError("Unusable correction")
+        return self._update(clips[:4], clips[4:], steps=16, lr=0.000035, conservative=True)
+
     def fit(self, clips, steps=40):
-        # Capture order is fixed. The user checks the label after each take.
-        train, check = clips[:-3], clips[-3:]
+        return self._update(clips[:-3], clips[-3:], steps=steps, lr=0.00008)
+
+    def _update(self, train, check, *, steps, lr, conservative=False):
         previous = adapted_state(self.engine, DEFAULT_MODE)
         kept = False
         try:
-            before, words = measure(self.engine, check)
+            baseline = [measure(self.engine, [clip]) for clip in check]
+            before = sum(e for e, _ in baseline)
+            words = sum(n for _, n in baseline)
             after = before
             if before > 0:
-                candidate = adapt(self.engine, train, check, mode=DEFAULT_MODE, steps=steps, lr=0.00008)
+                candidate = adapt(self.engine, train, check, mode=DEFAULT_MODE, steps=steps, lr=lr)
                 if candidate["kept"]:
-                    after, _ = measure(self.engine, check)
-                    if after < before:
+                    scores = [measure(self.engine, [clip])[0] for clip in check]
+                    after = sum(scores)
+                    regression = any(e > old for e, (old, _) in zip(scores, baseline))
+                    if after < before and not (conservative and regression):
                         self.save()
                         kept = self.active = True
             return {"kept": kept, "before": before, "after": after, "words": words}

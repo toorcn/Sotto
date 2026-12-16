@@ -25,8 +25,15 @@ func verifyLaunch(_ model: Session, _ window: NSWindow, _ panel: NSPanel) {
     precondition(model.keys[.dictate].code == UInt32(kVK_ANSI_S) && model.recordingKey == nil)
     precondition(Bindings()[.dictate] == model.keys[.dictate])
     print("Rebound global shortcut",model.keys[.dictate].label)
-    if model.register(original) { try! model.assign(.dictate, key: original) }
+    if model.register(.dictate,original) { try! model.assign(.dictate, key: original) }
     else { model.keys = Bindings(store:UserDefaults(suiteName:"local.sotto.film")!); model.shortcutActive = true }
+    for action in [KeyAction.handsFree,.review,.show] {
+        let alternate = BindingKey(code:UInt32(kVK_ANSI_J),mods:UInt32(controlKey|optionKey|shiftKey),name:"J")
+        try! model.assign(action,key:alternate)
+        precondition(model.keys[action] == alternate)
+        try! model.assign(action,key:action.initial)
+    }
+    print("Extra global actions registered and reset")
     let prefs = NSWindow(contentRect:NSRect(x:0,y:0,width:368,height:600),styleMask:[.borderless],backing:.buffered,defer:false)
     let view = NSHostingView(rootView:Preferences(model:model,close:{}).preferredColorScheme(.dark))
     prefs.contentView = view

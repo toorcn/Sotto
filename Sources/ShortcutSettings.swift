@@ -7,6 +7,7 @@ struct ShortcutSettings: View {
             ForEach(KeyAction.allCases, id: \.self) { action in
                 HStack {
                     Text(action.rawValue).fontWeight(.medium)
+                    if model.unavailable.contains(action) { Image(systemName:"exclamationmark.triangle").foregroundStyle(.orange) }
                     Spacer()
                     Button {
                         model.shortcutError = ""
@@ -21,7 +22,7 @@ struct ShortcutSettings: View {
                     Button {
                         do { try model.assign(action, key: action.initial) }
                         catch { model.shortcutError = error.localizedDescription }
-                    } label: { Image(systemName: "arrow.counterclockwise").frame(width: 22, height: 22) }
+                    } label: { Image(systemName: action.initial == KeyAction.empty ? "xmark" : "arrow.counterclockwise").frame(width: 22, height: 22) }
                         .buttonStyle(.plain).help("Reset \(action.rawValue)").accessibilityLabel("Reset \(action.rawValue)")
                 }
             }
@@ -32,9 +33,9 @@ struct ShortcutSettings: View {
             } else if !model.shortcutActive {
                 Text("Dictation shortcut unavailable. Choose another combination.").foregroundStyle(.orange)
             } else {
-                Text("Click a shortcut to change it. Only Dictate works across apps.").foregroundStyle(Color.ash)
+                Text("Click to record a combination or F-key. Hands-free toggles. Review first always shows a draft. Insert and Cancel work in Sotto.").foregroundStyle(Color.ash)
             }
-            Toggle("Always tap to start and stop", isOn: $model.toggleOnly).toggleStyle(.switch).controlSize(.small)
+            Toggle("Tap only for Dictate", isOn: $model.toggleOnly).toggleStyle(.switch).controlSize(.small)
             Text(model.toggleOnly ? "Tap your shortcut again when you’re done." :
                     "Tap once to start, again to finish. Or hold to dictate and release to finish.")
                 .foregroundStyle(Color.ash)

@@ -2,10 +2,13 @@ import AppKit
 import Carbon
 
 enum KeyAction: String, CaseIterable {
-    case dictate = "Dictate", accept = "Insert or copy", cancel = "Cancel"
+    case dictate = "Dictate", handsFree = "Hands-free", review = "Review first", show = "Show Sotto", accept = "Insert or copy", cancel = "Cancel"
+    static let empty = BindingKey(code:65535,mods:0,name:"Unassigned")
+    var global: Bool { self != .accept && self != .cancel }
     var initial: BindingKey {
         switch self {
         case .dictate: return BindingKey(code: UInt32(kVK_Space), mods: UInt32(controlKey|optionKey), name: "Space")
+        case .handsFree, .review, .show: return Self.empty
         case .accept: return BindingKey(code: UInt32(kVK_Return), mods: 0, name: "Return")
         case .cancel: return BindingKey(code: UInt32(kVK_Escape), mods: 0, name: "Esc")
         }
@@ -17,6 +20,7 @@ struct BindingKey: Codable, Equatable {
     let mods: UInt32
     let name: String
     var label: String {
+        if self == KeyAction.empty { return "Set shortcut" }
         var labels: [String] = []
         if mods & UInt32(controlKey) != 0 { labels.append("⌃") }
         if mods & UInt32(optionKey) != 0 { labels.append("⌥") }
@@ -52,7 +56,7 @@ struct BindingKey: Codable, Equatable {
         if code == kVK_Escape && mods == 0 && action != .cancel {
             throw ReadIssue("Use Esc to stop recording.")
         }
-        let plain = action != .dictate && (code == kVK_Return || code == kVK_Escape || code == kVK_ANSI_KeypadEnter)
+        let plain = !action.global && (code == kVK_Return || code == kVK_Escape || code == kVK_ANSI_KeypadEnter)
         guard !title.isEmpty, !title.unicodeScalars.contains(where: { $0.properties.generalCategory == .privateUse }),
               function != nil || plain || mods & UInt32(controlKey|optionKey|cmdKey) != 0 else {
             throw ReadIssue("Include ⌃, ⌥ or ⌘, or choose a function key.")
@@ -76,10 +80,10 @@ struct Bindings {
     }
     subscript(_ action: KeyAction) -> BindingKey { keys[action] ?? action.initial }
     mutating func change(_ action: KeyAction, to key: BindingKey, register: (BindingKey) -> Bool) throws {
-        guard !KeyAction.allCases.contains(where: { $0 != action && self[$0].same(as:key) }) else {
+        guard key == KeyAction.empty || !KeyAction.allCases.contains(where: { $0 != action && self[$0].same(as:key) }) else {
             throw ReadIssue("Another Sotto action already uses that shortcut.")
         }
-        if action == .dictate && !register(key) {
+        if action.global && !register(key) {
             throw ReadIssue("That shortcut is unavailable. Try another one.")
         }
         keys[action] = key

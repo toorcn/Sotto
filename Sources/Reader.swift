@@ -149,7 +149,7 @@ final class Reader {
         queue.async { DispatchQueue.main.async { callback() } }
     }
 
-    func personalize(_ clips: [Phrase], _ callback: @escaping Callback) {
+    func personalize(_ clips: [Phrase], corrections: Bool = false, _ callback: @escaping Callback) {
         queue.async {
             let result = Result { () throws -> Reading in
                 guard let handle = self.writer, self.child?.isRunning == true else {
@@ -159,7 +159,13 @@ final class Reader {
                     var value = UInt32(n).bigEndian
                     try handle.write(contentsOf: withUnsafeBytes(of: &value) { Data($0) })
                 }
-                try handle.write(contentsOf: Data([clips.isEmpty ? 3 : 2]))
+                guard (corrections ? clips.count == 6 : (clips.isEmpty || clips.count == 10)),
+                      clips.allSatisfy({ (1...180).contains($0.text.utf8.count) &&
+                          $0.pixels.count % Timeline.bytes == 0 &&
+                          (12...175).contains($0.pixels.count / Timeline.bytes) }) else {
+                    throw ReadIssue("Invalid training batch.")
+                }
+                try handle.write(contentsOf: Data([corrections ? 4 : (clips.isEmpty ? 3 : 2)]))
                 try send(clips.count)
                 for clip in clips {
                     let text = Data(clip.text.utf8)

@@ -6,7 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let model = Session()
     private var window: NSWindow!
     private var panel: OverlayPanel!
-    private var shortcut: Shortcut?
+    private var shortcuts: [KeyAction:Shortcut] = [:]
     private var status: NSStatusItem!
     private var monitor: Any?
 
@@ -43,9 +43,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.contentView = hud
         model.toggleHUD = { [weak self] up, review in self?.showPanel(up, review: review) }
         model.reveal = { [weak self] in self?.showMain() }
-        shortcut = Shortcut(binding: model.keys[.dictate]) { [weak self] pressed in self?.model.shortcut(pressed) }
-        model.shortcutActive = shortcut?.active == true
-        model.register = { [weak self] in self?.shortcut?.register($0) == true }
+        for (index,action) in KeyAction.allCases.enumerated() where action.global {
+            let item = Shortcut(binding:model.keys[action],identifier:UInt32(index+1)) { [weak self] pressed in
+                self?.model.shortcut(pressed,action:action)
+            }
+            shortcuts[action] = item
+            if !item.active && model.keys[action] != KeyAction.empty { model.unavailable.insert(action) }
+        }
+        model.shortcutActive = shortcuts[.dictate]?.active == true
+        model.register = { [weak self] action,key in self?.shortcuts[action]?.register(key) == true }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self else { return event }
             if self.model.recordingKey != nil {

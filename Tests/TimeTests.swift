@@ -65,6 +65,7 @@ struct TimeTests {
         print("Passed 120 s continuity, resampling, pause recovery, repeated words and overlap checks.")
         try position()
         try keys()
+        try corrections()
         let sentence = "We really don't walk anymore"
         let wrong = WordScore(sentence, "We really don't want anymore")
         precondition(wrong.percent == 80 && wrong.errors == 1 && !wrong.matched.contains(3))
@@ -126,11 +127,52 @@ struct TimeTests {
         print("Passed all position, tilt, light, distance, missing and multiple-person hints.")
     }
 
+    static func corrections() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        var m = CorrectionMemory(url:url)
+        defer { m.clear() }
+        let raw = "We really don't want anymore"
+        let final = "We really don't walk anymore"
+        m.learn(original:raw,displayed:raw,edited:final)
+        precondition(m.count == 1 && m.apply(raw) == final)
+        precondition(m.apply("We really don't want coffee") == "We really don't want coffee")
+        precondition(m.apply("I don't want anymore.") == "I don't walk anymore.")
+        let data = try String(contentsOf:url,encoding:.utf8)
+        precondition(!data.contains("really") && !data.contains("anymore") && !data.contains("want"))
+        m = CorrectionMemory(url:url)
+        precondition(m.apply(raw) == final)
+        m.learn(original:raw,displayed:final,edited:raw)
+        precondition(m.count == 0 && m.apply(raw) == raw)
+        for edit in [raw + " thanks", "new unrelated reply", "", "We really don't 123456 anymore", "We really don't a@b.com anymore"] {
+            m.learn(original:raw,displayed:raw,edited:edit)
+            precondition(m.count == 0)
+        }
+        let d = DraftOrigin(raw:raw,shown:raw,prefix:"Keep this. ")
+        d.correction("Other draft. " + final,memory:&m)
+        precondition(m.count == 0)
+        d.correction("Keep this. " + final,memory:&m)
+        precondition(m.apply(raw) == final)
+        m.learn(original:"word",displayed:"word",edited:"world")
+        precondition(m.apply("word") == "word")
+        m.learn(original:"word",displayed:"word",edited:"world")
+        precondition(m.apply("word") == "world")
+        m.clear()
+        precondition(!FileManager.default.fileExists(atPath:url.path))
+        print("Passed correction learning, context isolation, reload, undo, privacy and reset.")
+    }
+
     static func keys() throws {
         let name = "local.sotto.test.\(UUID().uuidString)"
         let prefs = UserDefaults(suiteName:name)!
         defer { prefs.removePersistentDomain(forName:name) }
         var keys = Bindings(store:prefs)
+        for action in [KeyAction.handsFree,.review,.show] {
+            let binding = BindingKey(code:UInt32(kVK_F8),mods:0,name:"F8")
+            try keys.change(action,to:binding) { _ in true }
+            precondition(Bindings(store:prefs)[action] == binding)
+            try keys.change(action,to:action.initial) { _ in true }
+            precondition(Bindings(store:prefs)[action] == KeyAction.empty)
+        }
         let new = BindingKey(code:UInt32(kVK_ANSI_S),mods:UInt32(controlKey|shiftKey),name:"S")
         try keys.change(.dictate,to:new) { _ in true }
         precondition(Bindings(store:prefs)[.dictate] == new)

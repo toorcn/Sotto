@@ -112,7 +112,7 @@ struct Desktop: View {
             } else { Text("Shortcut unavailable. Choose another in Settings.").foregroundStyle(.orange) }
             Button(model.history.rounds == 0 ? "Calibrate" : "Practice again") {
                 model.beginCalibration()
-            }.buttonStyle(.plain).foregroundStyle(Color.lilac).padding(.top,15)
+            }.buttonStyle(.plain).foregroundStyle(Color.lilac).padding(.top,15).disabled(model.visualTraining)
         }
     }
 
@@ -242,6 +242,28 @@ struct Preferences: View {
                 }.padding(.top,9)
             }
             Divider()
+            DisclosureGroup("Correction learning") {
+                VStack(alignment:.leading,spacing:9) {
+                    Toggle("Learn from edits",isOn:$model.learnEdits).toggleStyle(.switch).controlSize(.small).disabled(model.visualTraining)
+                    Text("Learns word replacements when you copy, continue or insert. For 30 seconds after insertion, Sotto checks only the confirmed draft in supported fields.").foregroundStyle(Color.ash)
+                    if model.learnEdits {
+                        Toggle("Adapt the visual reader",isOn:$model.visualLearning).toggleStyle(.switch).controlSize(.small).disabled(model.visualTraining)
+                        if model.visualLearning {
+                            Text(model.visualTraining ? "Testing a visual update…" : "\(model.visualCount) of 6 distinct corrections ready")
+                                .fontWeight(.medium).foregroundStyle(Color.lilac)
+                            Text("Short corrected clips stay in memory for up to one hour. Four train the reader and two check it. Quitting clears pending clips.")
+                                .foregroundStyle(Color.ash)
+                        }
+                    }
+                    if !model.visualStatus.isEmpty { Text(model.visualStatus) }
+                    Text("Up to 150 corrected words and context hashes stay on this Mac. No video is saved.").foregroundStyle(Color.ash)
+                    if model.memory.saveFailed { Text("Could not update saved corrections.").foregroundStyle(.orange) }
+                    if model.memory.count > 0 || model.visualCount > 0 {
+                        Button("Clear corrections and pending clips",role:.destructive) { model.forgetCorrections() }.disabled(model.visualTraining)
+                    }
+                }.padding(.top,9)
+            }
+            Divider()
             DisclosureGroup("Calibration") {
                 VStack(alignment:.leading,spacing:10) {
                     if model.history.rounds > 0 {
@@ -253,13 +275,13 @@ struct Preferences: View {
                     if model.reference != nil {
                         Button("Reset position") { Baseline.saved = nil; model.reference = nil }
                     }
-                    if model.personal || model.history.rounds > 0 {
+                    if model.personal || model.history.rounds > 0 || !model.visualStatus.isEmpty {
                         Button("Delete learning data",role:.destructive) { confirmDelete = true }
                             .confirmationDialog("Delete the personal reader and score history?",isPresented:$confirmDelete) {
                                 Button("Delete",role:.destructive) { close(); model.tune(reset:true) }
                             }
                     }
-                }.disabled(!model.loaded).padding(.top,9)
+                }.disabled(!model.loaded || model.visualTraining).padding(.top,9)
             }
             if Location.bundledModels {
             Divider()

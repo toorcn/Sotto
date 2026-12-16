@@ -38,6 +38,8 @@ def request(stream):
     if not header:
         return None
     final, count = struct.unpack(">BI", header)
+    if final == 4:
+        return 4, read_examples(stream, count, corrections=True)
     if final == 2:
         return 2, read_examples(stream, count)
     if final == 3 and count == 0:
@@ -69,11 +71,13 @@ def main():
     while (packet := request(sys.stdin.buffer)) is not None:
         final, frames = packet
         start = perf_counter()
-        if final in (2, 3):
+        if final in (2, 3, 4):
             try:
                 if final == 3:
                     profile.reset()
                     result = None
+                elif final == 4:
+                    result = profile.learn_edits(frames)
                 else:
                     result = profile.fit(frames)
                 reply(personal=profile.active, report=result, ms=round(1000*(perf_counter()-start)))

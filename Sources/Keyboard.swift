@@ -3,6 +3,7 @@ import Carbon
 
 /// Register only the actual shortcut. Sotto never installs a global keystroke monitor.
 final class Shortcut {
+    private let identifier: UInt32
     private var key: EventHotKeyRef?
     private var handler: EventHandlerRef?
     private let onChange: (Bool) -> Void
@@ -10,7 +11,8 @@ final class Shortcut {
 
     private var registered: BindingKey?
 
-    init(binding: BindingKey, _ change: @escaping (Bool) -> Void) {
+    init(binding: BindingKey, identifier: UInt32 = 1, _ change: @escaping (Bool) -> Void) {
+        self.identifier = identifier
         onChange = change
         var kinds = [EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
                      EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased))]
@@ -21,7 +23,7 @@ final class Shortcut {
             let status = GetEventParameter(event, EventParamName(kEventParamDirectObject),
                                            EventParamType(typeEventHotKeyID), nil,
                                            MemoryLayout<EventHotKeyID>.size, nil, &keyID)
-            guard status == noErr, keyID.signature == 0x534F5454, keyID.id == 1 else {
+            guard status == noErr, keyID.signature == 0x534F5454, keyID.id == Unmanaged<Shortcut>.fromOpaque(source).takeUnretainedValue().identifier else {
                 return OSStatus(eventNotHandledErr)
             }
             let obj = Unmanaged<Shortcut>.fromOpaque(source).takeUnretainedValue()
@@ -33,9 +35,16 @@ final class Shortcut {
 
     func register(_ binding: BindingKey) -> Bool {
         guard handler != nil else { return false }
+        if binding == KeyAction.empty {
+            if let key { UnregisterEventHotKey(key) }
+            key = nil
+            registered = nil
+            active = false
+            return true
+        }
         if registered?.same(as: binding) == true { return true }
         var next: EventHotKeyRef?
-        let id = EventHotKeyID(signature: 0x534F5454, id: 1)
+        let id = EventHotKeyID(signature: 0x534F5454, id: identifier)
         guard RegisterEventHotKey(binding.code, binding.mods, id, GetApplicationEventTarget(), 0, &next) == noErr else {
             return false
         }
@@ -104,14 +113,24 @@ struct Destination {
 
     var canInsert: Bool { field != nil && AXIsProcessTrusted() }
 
-    private func unchanged() -> AXUIElement? {
+    func matchingField() -> AXUIElement? {
         guard let field, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
               let now = Self.focused(pid:pid), CFEqual(field,now), Self.editable(now) else { return nil }
-        for (name, value) in context {
+        for (name, value) in context where name != kAXSelectedTextRangeAttribute && name != kAXNumberOfCharactersAttribute && name != kAXPlaceholderValueAttribute {
             guard let current = Self.attribute(now,name), CFEqual(current,value) else { return nil }
         }
         if let title {
             guard let window = Self.window(now), Self.attribute(window,kAXTitleAttribute) as? String == title else { return nil }
+        }
+        return now
+    }
+
+    private func unchanged() -> AXUIElement? {
+        guard let now = matchingField() else { return nil }
+        for key in [kAXNumberOfCharactersAttribute,kAXSelectedTextRangeAttribute,kAXPlaceholderValueAttribute] {
+            if let value = context[key] {
+                guard let current = Self.attribute(now,key), CFEqual(current,value) else { return nil }
+            }
         }
         return now
     }
