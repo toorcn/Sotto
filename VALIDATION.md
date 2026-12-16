@@ -53,3 +53,7 @@ Reviewed sampled frames from the six linked public launch videos. They informed 
 | [Subtle, Dec 9](https://x.com/TylerNChen/status/2130714493693112459) | Dictate into an existing text field. Its demo uses whispered input. |
 | [River, Dec 9](https://x.com/osehmathias/status/2130723532367897064) | Give immediate visible feedback during articulation. |
 | [Telepath, Dec 10](https://x.com/Ayush__kmr/status/2131071944472608815) | Keep the laptop interaction simple and let the text appear alongside the task. |
+
+## Release 0.1.3
+
+The release tests exercised the Swift capture timeline, correction alignment, duplicate filtering, keyboard settings, persistence, training and rollback. A GPU training run changed the visual weights but increased word errors on synthetic checks, so the candidate was rejected. The controlled tests also verified promotion and reload. These checks validate the update logic, not an accuracy gain for users. External editing was tested in an isolated native text field. Support varies across chat apps.
